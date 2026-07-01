@@ -1,0 +1,14 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# macOS / editor cruft
+.DS_Store
+
+# Per-iteration scratch written by the PSO/MCPSO runs (regenerated each run)
+particle_*.json
+temp_json/
+temp_png/
+
+# Note: the .xyz geometries, result plots (.pdf) and the convergence .gif in
+# FinalCodes/ ARE committed on purpose — they are the study's outputs.

@@ -1,0 +1,14 @@
+# Core (needed by every script)
+numpy
+scipy
+matplotlib
+tqdm
+pillow          # gif rendering in the MCPSO / PSO animations
+
+# DFT + chemistry stack (needed by the carbon-cluster scripts, not the Ackley demos)
+# A conda environment is strongly recommended for these:
+#   conda install -c conda-forge pyscf pymatgen ase rdkit
+pyscf           # B3LYP DFT total-energy calculations (the fitness function)
+pymatgen        # Molecule objects / coordinate handling
+ase             # atomic-structure utilities
+rdkit           # cheminformatics helpers / visualisation

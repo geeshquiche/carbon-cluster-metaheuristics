@@ -145,40 +145,42 @@ def update_particles(n_particles, c1, c2, w, number_gen):
 
     return gbest_hist
 
-def MCVelocity(X, V, w, c1, c2, gbest, pbest, dx):
-    r1, r2 = np.random.rand(2)
-    n = 10  # Number of velocities to process in MC method
+def MCVelocity(X, V, w, c1, c2, gbest, pbest, dx, n=10):
+    """Monte-Carlo velocity selection, chosen separately for each particle.
 
-    # Initialize the velocity array
-    Velocities = []
+    X and V have shape (2, n_particles): row 0 is x, row 1 is y. The standard
+    PSO velocity V is the first candidate; n random perturbations of it are
+    the others. Each particle keeps whichever of its own candidates gives the
+    lowest objective value at X + velocity, so no particle ends up worse off
+    than with its plain PSO velocity.
 
-    # Make the first Velocity the standard PSO Velocity from the update equation
-    Velocities.append(V)
+    w, c1, c2, gbest and pbest are unused; they are kept so existing calls
+    still work.
 
-    # Generate random velocities
-    BestVel = V
+    Fixed Dec 2026. The original version looped over the rows of X + vel
+    (x and y) instead of the particles, so it scored the wrong points, and it
+    used np.any to accept or reject one velocity set for the whole swarm.
+    """
+    n_particles = X.shape[1]
 
-    # If dx is meant to be a vector but uniform for all particle adjustments:
-    dx_uniform = np.max(np.abs(dx))  # Use the maximum absolute dx value as uniform step size
+    # Start from the standard PSO velocity and its score for every particle
+    BestVel = V.copy()
+    best_obj = objective_function(X[0] + BestVel[0], X[1] + BestVel[1])
+
+    # Use the maximum absolute dx value as a uniform step size
+    dx_uniform = np.max(np.abs(dx))
 
     for i in range(n):
-        displacements = np.random.uniform(low=-dx_uniform, high=dx_uniform, size=(2, n_particles))  # Adjusted to handle shape correctly
+        displacements = np.random.uniform(low=-dx_uniform, high=dx_uniform, size=(2, n_particles))
         new_vel = V + displacements
-        Velocities.append(new_vel)
 
+        P = X + new_vel
+        obj_new = objective_function(P[0], P[1])
 
-    for vel in Velocities:
-        HypPos = X + vel
-        BestPos = X + BestVel
-
-        obj_Hyp = np.array([objective_function(x[0],x[1]) for x in HypPos])
-        obj_Bests= np.array([objective_function(y[0],y[1]) for y in BestPos])
-
-        result = np.any(obj_Hyp < obj_Bests)
-
-        if (result):
-            BestVel = vel
-        
+        # Keep the candidate only for the particles it improves
+        better = obj_new < best_obj
+        BestVel[:, better] = new_vel[:, better]
+        best_obj[better] = obj_new[better]
 
     return BestVel
 

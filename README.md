@@ -38,10 +38,56 @@ calculation (via PySCF). Two metaheuristics are compared, then combined:
 - **PSO** on 3- and 4-atom clusters: the **linearly decreasing inertia** schedule
   reached the lowest energy (−113.97 Eₕ for C₃); the 4-atom cluster converged to a
   rhomboidal shape consistent with prior literature.
-- **MCPSO** converged to the global minimum of the **Ackley benchmark**,
-  demonstrating the hybrid works before applying it to the costly DFT landscape.
+- **MCPSO** converged to the global minimum of the **Ackley benchmark** in the
+  thesis run. That result came from code with a bug in its velocity selection;
+  see [Correction (December 2026)](#correction-december-2026) below.
 - **Main limitation:** each fitness evaluation is a full DFT calculation, so
   compute cost — not algorithm design — was the binding constraint.
+
+## Correction (December 2026)
+
+**What was wrong.** In `FinalCodes/psoMC_code.py`, `MCVelocity` was meant to
+pick, for each particle, the best of 11 candidate velocities (the PSO velocity
+plus 10 random perturbations). Positions and velocities have shape
+`(2, n_particles)`, but the scoring loop iterated over the two rows (all x
+values, then all y values) rather than the particles. Each candidate was
+therefore scored on two meaningless points, and `np.any` then accepted or
+rejected one candidate for the whole swarm. In a test on random swarms the
+original version gave about 47% of particles a worse position than their
+plain PSO velocity would have. The random perturbations also took their shape from the global
+`n_particles` instead of `X.shape[1]`.
+
+**The fix.** Each particle is now scored at its own position, and the best
+candidate is kept separately for each particle, starting from a copy of the
+PSO velocity. `tests/test_mcvelocity.py` checks that no particle's chosen
+velocity scores worse than its PSO velocity.
+
+**The thesis.** `ProjectPSO.pdf` and every figure in `FinalCodes/` (including
+`PSO.gif` and the `MCPSO_Ackley*.pdf` frames) were produced with the original
+code and are left unchanged as the record of the submitted work. The hybrid
+was only ever run on the Ackley benchmark, not on the DFT carbon-cluster
+landscape, so the PSO and Monte Carlo carbon-cluster results are not affected.
+The earlier draft `MCVel` in `PSOeff.py` has related problems (it compares the
+energy of a position with the "energy" of a velocity, and never adds its random
+candidates), but it cannot run as written and was not used for any result.
+
+**What a fair comparison shows.** `experiments/compare_pso_mcpso.py` runs plain
+PSO and the fixed hybrid over 500 seeds on 2-D Ackley with 15 particles, giving
+both the same number of objective-function evaluations (2,715; each hybrid
+generation costs 12 evaluations per particle, so PSO runs 12 times as many
+generations). Results and figures are in `figures_mcvelocity_fix/`.
+
+- *Thesis settings* (w = 0.8, c1 = c2 = 0.1): plain PSO reached the minimum
+  (below 0.01) in 48% of runs but in the other half finished above 1;
+  median final value 0.80. The fixed hybrid rarely got that close (2% below
+  0.01) but was more consistent: median 0.08, and 94% of runs below 1.
+- *Standard settings* (w = 0.7, c1 = c2 = 1.4): plain PSO reached the minimum
+  in 99% of runs. The fixed hybrid finished worse than PSO on the same seed in
+  99% of runs (median 0.010 against about 1e-10).
+
+So, at equal cost, the hybrid helped only where PSO's own settings were weak,
+and a standard PSO configuration did better than either. This is one 2-D
+benchmark with one swarm size, so it says nothing general about the method.
 
 ## Repository guide
 
@@ -54,7 +100,8 @@ Each script is standalone (no cross-imports) and carries a header docstring.
 | `FinalCodes/PSO_carbon_a.py` | **Canonical PSO** for carbon clusters (sampling → DFT fitness → swarm evolution → plots). |
 | `FinalCodes/mc_random2.py` | **Canonical Metropolis MC** for carbon clusters (proposal → DFT → accept/reject → `.xyz` output). |
 | `FinalCodes/MC-Ackley.py` | Monte Carlo validated on the **Ackley** benchmark (cheap, no DFT). |
-| `FinalCodes/psoMC_code.py` | **MCPSO hybrid** (the contribution), validated on Ackley; renders the convergence gif. |
+| `FinalCodes/psoMC_code.py` | **MCPSO hybrid** (the contribution), run on Ackley; renders the convergence gif. `MCVelocity` fixed Dec 2026 (see Correction). |
+| `tests/test_mcvelocity.py`, `experiments/compare_pso_mcpso.py` | Test of the fixed `MCVelocity`, and the PSO vs MCPSO comparison at equal cost (outputs in `figures_mcvelocity_fix/`). |
 | `random_coord.py` | Radial **cluster-sampling** utility (initial-geometry generator). |
 | `FinalCodes/Ale/` | PSO/MC scripts for the three inertia-weight schemes (linear / exponential / chaotic) plus their output plots and `.xyz` geometries. |
 | `FinalCodes/*.xyz`, `*.pdf`, `*.gif` | **Outputs**: optimised geometries, result plots, and the MCPSO convergence animation. |

@@ -72,29 +72,29 @@ def plot_contour(x_min, x_max, y_min, y_max, coordinates, idx):
     return fig, ax
 
 
-def MCVel(V,X,dx):
+def MCVel(V, X, dx, score, n=10):
+    """Monte-Carlo velocity selection (early draft, corrected Dec 2026).
 
-    n = 10 #number of velocities to process in MC method
+    For each particle (column of X and V), try the PSO velocity and n random
+    perturbations of it, and keep the one whose new position X + v has the
+    lowest score. `score(P)` must return one value per column of P.
 
-    #Genearate random velocities
-    for i in range (n):
-        displacements = np.random.uniform(low=-dx, high=dx, size=3)  # Adjust shape
-        new_atom=list(transform_data(atomic_coordinates))
-        trial_coordinates=add_to_indices(new_atom, displacements)
+    The original draft compared the energy of a position with the "energy" of
+    a velocity, always used V instead of each candidate, never added its random
+    candidates, returned a position, and could not run (it indexed an empty
+    list). The rest of this script is still an unfinished draft: its objective
+    function expects a pymatgen Molecule, so the PSO loop below does not run as
+    written. The working hybrid is FinalCodes/psoMC_code.py.
+    """
+    BestVel = V.copy()
+    best_score = score(X + BestVel)
 
-
-    #Initialise the velocity array
-    Velocities=[]
-
-    #Make the first Velocity the standard PSO Velocity from the update equation
-    Velocities[0] = V
-
-    BestVel = V
-
-    for vel in Velocities:
-        HypPos = X + V
-        if objective_function(HypPos) > objective_function(BestVel):
-            BestVel = HypPos
+    for _ in range(n):
+        vel = V + np.random.uniform(low=-dx, high=dx, size=V.shape)
+        s = score(X + vel)
+        better = s < best_score
+        BestVel[:, better] = vel[:, better]
+        best_score[better] = s[better]
 
     return BestVel
 
@@ -154,7 +154,7 @@ def update_particles(n_particles, c1, c2, w, number_gen):
     for i in range(n_particles):
         pbest_obj[i] = objective_function(X[0, i], X[1, i])
 
-    gbest = pbest[:, pbest_obj.argmin()]
+    gbest = pbest[:, pbest_obj.argmin()].copy()
     gbest_obj = pbest_obj.min()
 
     # Optimization loop
@@ -166,7 +166,8 @@ def update_particles(n_particles, c1, c2, w, number_gen):
         r1, r2 = np.random.rand(2)
         Vtemp = w * V + c1 * r1 * (pbest - X) + c2 * r2 * (gbest.reshape(-1, 1) - X)
 
-        V = MCVel(Vtemp)
+        dx = np.max(0.2 * (abs(Vtemp[0]) + abs(Vtemp[1])))
+        V = MCVel(Vtemp, X, dx, lambda P: objective_function(P[0], P[1]))
 
         ## THE REST OF THIS REMAINS THE SAME ------------------------
 
@@ -181,7 +182,7 @@ def update_particles(n_particles, c1, c2, w, number_gen):
         pbest_obj = np.array([pbest_obj, obj]).min(axis=0)
 
         # Update global best position and objective value
-        gbest = pbest[:, pbest_obj.argmin()]
+        gbest = pbest[:, pbest_obj.argmin()].copy()
         gbest_obj = pbest_obj.min()
 
         # Save X and V variables to a JSON file for subsequent plotting

@@ -94,7 +94,7 @@ def update_particles(n_particles, c1, c2, w, number_gen):
     for i in range(n_particles):
         pbest_obj[i] = objective_function(X[0, i], X[1, i])
 
-    gbest = pbest[:, pbest_obj.argmin()]
+    gbest = pbest[:, pbest_obj.argmin()].copy()
     gbest_obj = pbest_obj.min()
 
     # Optimization loop
@@ -119,7 +119,9 @@ def update_particles(n_particles, c1, c2, w, number_gen):
         pbest_obj = np.array([pbest_obj, obj]).min(axis=0)
 
         # Update global best position and objective value
-        gbest = pbest[:, pbest_obj.argmin()]
+        # .copy() so gbest_hist keeps each iteration's best (added Dec 2026;
+        # without it the stored entries were views into pbest and changed later)
+        gbest = pbest[:, pbest_obj.argmin()].copy()
         gbest_obj = pbest_obj.min()
 
         # Save X and V variables to a JSON file for subsequent plotting

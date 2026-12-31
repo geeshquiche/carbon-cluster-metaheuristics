@@ -46,6 +46,23 @@ calculation (via PySCF). Two metaheuristics are compared, then combined:
 
 ## Correction (December 2026)
 
+The code was edited after the thesis was submitted, in December 2026, to fix
+problems found when going back over it. It was not right first time, and the
+changes are listed here rather than hidden:
+
+- `FinalCodes/psoMC_code.py`, `MCVelocity`: the main bug, described below.
+- `FinalCodes/psoMC_code.py`, `update_particles`: the global best was stored as
+  a view into the personal-best array, so earlier entries of the history used
+  for the convergence frames changed as the swarm improved. It now stores a
+  copy. The search itself was not affected.
+- `PSOeff.py`, `MCVel` (an early, unused draft): it compared the energy of a
+  position with the "energy" of a velocity, always used the PSO velocity
+  instead of each candidate, never added its random candidates, returned a
+  position, and could not run. The routine is now corrected, but the rest of
+  that script is still an unfinished draft (its objective function expects a
+  molecule), so it does not run as written.
+- New: `tests/`, `experiments/` and `figures_mcvelocity_fix/`.
+
 **What was wrong.** In `FinalCodes/psoMC_code.py`, `MCVelocity` was meant to
 pick, for each particle, the best of 11 candidate velocities (the PSO velocity
 plus 10 random perturbations). Positions and velocities have shape
@@ -54,8 +71,8 @@ values, then all y values) rather than the particles. Each candidate was
 therefore scored on two meaningless points, and `np.any` then accepted or
 rejected one candidate for the whole swarm. In a test on random swarms the
 original version gave about 47% of particles a worse position than their
-plain PSO velocity would have. The random perturbations also took their shape from the global
-`n_particles` instead of `X.shape[1]`.
+plain PSO velocity would have. The random perturbations also took their
+shape from the global `n_particles` instead of `X.shape[1]`.
 
 **The fix.** Each particle is now scored at its own position, and the best
 candidate is kept separately for each particle, starting from a copy of the
@@ -67,9 +84,6 @@ velocity scores worse than its PSO velocity.
 code and are left unchanged as the record of the submitted work. The hybrid
 was only ever run on the Ackley benchmark, not on the DFT carbon-cluster
 landscape, so the PSO and Monte Carlo carbon-cluster results are not affected.
-The earlier draft `MCVel` in `PSOeff.py` has related problems (it compares the
-energy of a position with the "energy" of a velocity, and never adds its random
-candidates), but it cannot run as written and was not used for any result.
 
 **What a fair comparison shows.** `experiments/compare_pso_mcpso.py` runs plain
 PSO and the fixed hybrid over 500 seeds on 2-D Ackley with 15 particles, giving
